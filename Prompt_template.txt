@@ -1,0 +1,231 @@
+Generate a SQL query that does the following:
+
+
+[Insert Query Here]
+
+
+Some examples of valid queries are the following:
+ 
+
+
+-- Example:
+-- Question: How many mortgages have loan_amount_000s greater than applicant_income_000s?
+-- SQL:
+SELECT COUNT(*)
+FROM Application
+WHERE loan_amount_000s > applicant_income_000s;
+
+-- Example:
+-- Question: What is the average income of owner occupied applications?
+-- SQL:
+SELECT AVG(applicant_income_000s)
+FROM Application
+WHERE owner_occupancy = 1;
+
+-- Example:
+-- Question: What is the most common loan denial reason?
+-- SQL:
+SELECT d.denial_reason_name, COUNT(*) AS count
+FROM ApplicationDenialReason adr
+JOIN DenialReason d ON adr.denial_reason_code = d.denial_reason_code
+GROUP BY d.denial_reason_name
+ORDER BY count DESC
+LIMIT 1;
+
+
+
+The database structured as: 
+
+
+--Use the following database structure as a reference for generating ONE PostgreSQL SELECT query only. Do not generate INSERT/UPDATE/DELETE/DROP.
+-- The real database contains many rows; INSERTs below are tiny examples only to show code/name meanings.
+
+CREATE TABLE Agency (
+  agency_code int PRIMARY KEY,
+  agency_name text NOT NULL,
+  agency_abbr varchar(10) NOT NULL
+);
+INSERT INTO Agency VALUES (1,'Office of the Comptroller of the Currency','OCC'), (9,'Consumer Financial Protection Bureau','CFPB');
+
+CREATE TABLE LoanType (
+  loan_type int PRIMARY KEY,
+  loan_type_name text NOT NULL
+);
+INSERT INTO LoanType VALUES (1,'Conventional'), (2,'FHA-insured');
+
+CREATE TABLE PropertyType (
+  property_type int PRIMARY KEY,
+  property_type_name text NOT NULL
+);
+INSERT INTO PropertyType VALUES (1,'One-to-four family'), (2,'Manufactured housing');
+
+CREATE TABLE LoanPurpose (
+  loan_purpose int PRIMARY KEY,
+  loan_purpose_name text NOT NULL
+);
+INSERT INTO LoanPurpose VALUES (1,'Home purchase'), (3,'Refinancing');
+
+CREATE TABLE OwnerOccupancy (
+  owner_occupancy int PRIMARY KEY,
+  owner_occupancy_name text NOT NULL
+);
+INSERT INTO OwnerOccupancy VALUES (1,'Owner-occupied as a principal dwelling'), (2,'Not owner-occupied');
+
+CREATE TABLE Preapproval (
+  preapproval int PRIMARY KEY,
+  preapproval_name text NOT NULL
+);
+INSERT INTO Preapproval VALUES (1,'Preapproval requested'), (3,'Not applicable');
+
+CREATE TABLE ActionTaken (
+  action_taken int PRIMARY KEY,
+  action_taken_name text NOT NULL
+);
+INSERT INTO ActionTaken VALUES (1,'Loan originated'), (3,'Application denied by financial institution');
+
+CREATE TABLE MSA (
+  msamd int PRIMARY KEY,
+  msamd_name text
+);
+INSERT INTO MSA VALUES (35614,'New York-Jersey City-White Plains, NY-NJ'), (35084,'Newark, NJ-PA');
+
+CREATE TABLE State (
+  state_code int PRIMARY KEY,
+  state_name text,
+  state_abbr varchar(2)
+);
+INSERT INTO State VALUES (34,'New Jersey','NJ');
+
+CREATE TABLE County (
+  county_code int PRIMARY KEY,
+  county_name text
+);
+INSERT INTO County VALUES (3,'Bergen County'), (17,'Hudson County');
+
+CREATE TABLE Ethnicity (
+  ethnicity_code int PRIMARY KEY,
+  ethnicity_name text NOT NULL
+);
+INSERT INTO Ethnicity VALUES (1,'Hispanic or Latino'), (2,'Not Hispanic or Latino');
+
+CREATE TABLE Sex (
+  sex_code int PRIMARY KEY,
+  sex_name text NOT NULL
+);
+INSERT INTO Sex VALUES (1,'Male'), (2,'Female');
+
+CREATE TABLE Purchaser (
+  purchaser_type int PRIMARY KEY,
+  purchaser_type_name text NOT NULL
+);
+INSERT INTO Purchaser VALUES (0,'Loan was not originated or was not sold'), (1,'Fannie Mae');
+
+CREATE TABLE DenialReason (
+  denial_reason_code int PRIMARY KEY,
+  denial_reason_name text
+);
+INSERT INTO DenialReason VALUES (1,'Debt-to-income ratio'), (3,'Credit history');
+
+CREATE TABLE HOEPAStatus (
+  hoepa_status int PRIMARY KEY,
+  hoepa_status_name text NOT NULL
+);
+INSERT INTO HOEPAStatus VALUES (1,'HOEPA loan'), (2,'Not a HOEPA loan');
+
+CREATE TABLE LienStatus (
+  lien_status int PRIMARY KEY,
+  lien_status_name text NOT NULL
+);
+INSERT INTO LienStatus VALUES (1,'Secured by a first lien'), (2,'Secured by a subordinate lien');
+
+CREATE TABLE EditStatus (
+  edit_status int PRIMARY KEY,
+  edit_status_name text
+);
+INSERT INTO EditStatus VALUES (5,'Quality edit failure only');
+
+CREATE TABLE Race (
+  race_code int PRIMARY KEY,
+  race_name text
+);
+INSERT INTO Race VALUES (5,'White'), (8,'No co-applicant');
+
+CREATE TABLE Location (
+  location_id serial PRIMARY KEY,
+  msamd int REFERENCES MSA(msamd),
+  state_code int REFERENCES State(state_code),
+  county_code int REFERENCES County(county_code),
+  census_tract_number varchar(7),
+  population int,
+  minority_population numeric,
+  hud_median_family_income int,
+  tract_to_msamd_income numeric,
+  number_of_owner_occupied_units int,
+  number_of_1_to_4_family_units int
+);
+INSERT INTO Location VALUES (1,35614,34,3,'0101.00',5000,25.50,90000,110.25,1200,1500);
+
+CREATE TABLE Application (
+  application_id int PRIMARY KEY,
+  as_of_year int NOT NULL,
+  respondent_id varchar(10) NOT NULL,
+  agency_code int NOT NULL REFERENCES Agency(agency_code),
+  loan_type int NOT NULL REFERENCES LoanType(loan_type),
+  property_type int NOT NULL REFERENCES PropertyType(property_type),
+  loan_purpose int NOT NULL REFERENCES LoanPurpose(loan_purpose),
+  owner_occupancy int NOT NULL REFERENCES OwnerOccupancy(owner_occupancy),
+  loan_amount_000s int,
+  preapproval int NOT NULL REFERENCES Preapproval(preapproval),
+  action_taken int NOT NULL REFERENCES ActionTaken(action_taken),
+  applicant_ethnicity int NOT NULL REFERENCES Ethnicity(ethnicity_code),
+  co_applicant_ethnicity int REFERENCES Ethnicity(ethnicity_code),
+  applicant_sex int NOT NULL REFERENCES Sex(sex_code),
+  co_applicant_sex int REFERENCES Sex(sex_code),
+  applicant_income_000s int,
+  purchaser_type int NOT NULL REFERENCES Purchaser(purchaser_type),
+  rate_spread numeric,
+  hoepa_status int NOT NULL REFERENCES HOEPAStatus(hoepa_status),
+  lien_status int REFERENCES LienStatus(lien_status),
+  edit_status int REFERENCES EditStatus(edit_status),
+  sequence_number varchar(7),
+  application_date_indicator int,
+  location_id int NOT NULL REFERENCES Location(location_id)
+);
+INSERT INTO Application VALUES (1,2017,'0000000001',9,1,1,1,1,250,3,1,2,NULL,1,NULL,80,0,NULL,2,1,NULL,NULL,NULL,1);
+
+CREATE TABLE ApplicationRace (
+  application_id int REFERENCES Application(application_id),
+  race_code int REFERENCES Race(race_code),
+  race_number int,
+  PRIMARY KEY (application_id, race_number)
+);
+INSERT INTO ApplicationRace VALUES (1,5,1);
+
+CREATE TABLE CoApplicationRace (
+  application_id int REFERENCES Application(application_id),
+  race_code int REFERENCES Race(race_code),
+  race_number int,
+  PRIMARY KEY (application_id, race_number)
+);
+INSERT INTO CoApplicationRace VALUES (1,8,1);
+
+CREATE TABLE ApplicationDenialReason (
+  application_id int REFERENCES Application(application_id),
+  denial_reason_code int REFERENCES DenialReason(denial_reason_code),
+  denial_number int,
+  PRIMARY KEY (application_id, denial_number)
+);
+INSERT INTO ApplicationDenialReason VALUES (1,1,1);
+
+-- Join guide:
+-- Application is the central fact table: one row per mortgage application.
+-- Code columns in Application join to same-named lookup tables: agency_code, loan_type, property_type, loan_purpose, owner_occupancy, preapproval, action_taken, purchaser_type, hoepa_status, lien_status, edit_status.
+-- Applicant/co-applicant ethnicity and sex join to Ethnicity(ethnicity_code) and Sex(sex_code).
+-- Location details are reached through Application.location_id = Location.location_id.
+-- Applicant race is multi-valued: Application -> ApplicationRace -> Race.
+-- Co-applicant race is multi-valued: Application -> CoApplicationRace -> Race.
+-- Denial reasons are multi-valued: Application -> ApplicationDenialReason -> DenialReason.
+-- For denied loans, ActionTaken.action_taken_name contains 'denied' or action_taken = 3.
+-- For owner-occupied applications, Application.owner_occupancy = 1 or join OwnerOccupancy and filter by name.
+-- Amount fields ending in _000s are measured in thousands of dollars.
+
